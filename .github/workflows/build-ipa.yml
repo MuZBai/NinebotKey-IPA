@@ -1,0 +1,48 @@
+name: Build unsigned IPA
+
+on:
+  push:
+    branches: [ main ]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: macos-15
+    timeout-minutes: 30
+    steps:
+      - name: 拉取 NinebotKey 源码
+        run: |
+          git clone --depth 1 https://github.com/liberty322/NinebotKey.git src
+          cd src && git log -1 --format='%H %ad'
+
+      - name: 显示环境
+        run: |
+          xcodebuild -version
+          xcrun --sdk iphoneos --show-sdk-version
+
+      - name: 编译并打包
+        run: bash src/build_ipa.sh
+
+      - name: 校验产物
+        run: |
+          ls -la src/build
+          unzip -l src/build/NinebotKey-unsigned.ipa
+          file src/build/Payload/NinebotKey.app/NinebotKey
+
+      - name: 上传 artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: NinebotKey-unsigned-ipa
+          path: src/build/NinebotKey-unsigned.ipa
+          if-no-files-found: error
+
+      - name: 发布 Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: build-${{ github.run_number }}
+          name: NinebotKey build ${{ github.run_number }}
+          body: 未签名 IPA，需自行签名安装（TrollStore / Sideloadly / 在线签名站）。
+          files: src/build/NinebotKey-unsigned.ipa
